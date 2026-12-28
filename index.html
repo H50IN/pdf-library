@@ -61,6 +61,7 @@ header p {
 
 .search {
   width: 100%;
+  box-sizing: border-box;
   padding: 17px 20px;
   border: 1px solid #e6dce0;
   border-radius: 14px;
@@ -281,22 +282,23 @@ async function loadFiles() {
     allFiles = Array.isArray(data) ? data : [];
 
     allFiles.sort((a, b) =>
-      a.name.localeCompare(b.name, "ar")
+      (a.name || "").localeCompare(b.name || "", "ar")
     );
 
     renderFiles(allFiles);
 
   } catch (error) {
 
-    container.innerHTML = `
-      <div class="status">
-        تعذر تحميل الملفات.
-        يرجى التحقق من رابط السكربت وصلاحيات المجلد.
-      </div>
-    `;
+    console.error(error);
 
-    document.getElementById("count").textContent =
-      "حدث خطأ";
+    container.innerHTML = "";
+
+    const status = document.createElement("div");
+    status.className = "status";
+    status.textContent = "تعذر تحميل الملفات. يرجى التحقق من رابط السكربت وصلاحيات المجلد.";
+    container.appendChild(status);
+
+    document.getElementById("count").textContent = "حدث خطأ";
 
   }
 
@@ -307,63 +309,49 @@ async function loadFiles() {
 function renderFiles(files) {
 
   const container = document.getElementById("files");
+  container.innerHTML = "";
 
   document.getElementById("count").textContent =
     `${files.length} ملف PDF`;
 
   if (files.length === 0) {
 
-    container.innerHTML = `
-      <div class="status">
-        لا توجد ملفات PDF حالياً
-      </div>
-    `;
+    const status = document.createElement("div");
+    status.className = "status";
+    status.textContent = "لا توجد ملفات PDF حالياً";
+    container.appendChild(status);
 
     return;
   }
 
-  container.innerHTML = files.map(file => `
+  files.forEach(file => {
 
-    <article class="card">
+    const card = document.createElement("article");
+    card.className = "card";
 
-      <div class="pdf-icon">
-        PDF
-      </div>
+    const icon = document.createElement("div");
+    icon.className = "pdf-icon";
+    icon.textContent = "PDF";
 
-      <div class="filename">
-        ${escapeHTML(file.name)}
-      </div>
+    const filename = document.createElement("div");
+    filename.className = "filename";
+    filename.textContent = file.name || "";
 
-      <div class="size">
-        ${(file.size / 1024 / 1024).toFixed(2)} MB
-      </div>
+    const size = document.createElement("div");
+    size.className = "size";
+    size.textContent = `${((Number(file.size) || 0) / 1024 / 1024).toFixed(2)} MB`;
 
-      <a
-        class="download"
-        href="${file.downloadUrl}"
-      >
-        تحميل الملف ↓
-      </a>
+    const link = document.createElement("a");
+    link.className = "download";
+    link.href = typeof file.downloadUrl === "string" && /^https?:\/\//i.test(file.downloadUrl)
+      ? file.downloadUrl
+      : "#";
+    link.textContent = "تحميل الملف ↓";
 
-    </article>
+    card.append(icon, filename, size, link);
+    container.appendChild(card);
 
-  `).join("");
-
-}
-
-// Prevent HTML injection in filenames
-
-function escapeHTML(value) {
-
-  return value.replace(/[&<>"']/g, char => ({
-
-    '&': '&',
-    '<': '<',
-    '>': '>',
-    '"': '"',
-    "'": '''
-
-  }[char]));
+  });
 
 }
 
@@ -372,10 +360,10 @@ function escapeHTML(value) {
 document.getElementById("search")
   .addEventListener("input", event => {
 
-    const query = event.target.value.toLowerCase();
+    const query = event.target.value.trim().toLowerCase();
 
     const filtered = allFiles.filter(file =>
-      file.name.toLowerCase().includes(query)
+      (file.name || "").toLowerCase().includes(query)
     );
 
     renderFiles(filtered);
